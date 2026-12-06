@@ -2,8 +2,9 @@ _default:
     @just --list
 
 [group("run")]
+[no-cd]
 seph +args="--help":
-    bazel run //sephirot/cmd/sephirot:seph -- {{args}}
+    bazel run //sephirot/cmd/sephirot:seph -- {{ args }}
 
 [group("dev")]
 test:
