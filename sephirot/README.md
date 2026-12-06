@@ -17,3 +17,28 @@ bazel run //sephirot/cmd/sephirot:seph -- go use github.com/spf13/cobra --target
 ```
 
 See `bazel run //sephirot/cmd/sephirot:seph -- go --help` for the other commands.
+
+## TypeScript
+
+Use `seph ts` to register npm packages in `third_party/ts/package.json` and
+`third_party/ts/pnpm-lock.yaml`. Sephirot runs the Bazel-pinned pnpm to update
+both files. The `add` and `update` commands accept an npm package name or
+`<name>@<exact-version>`, including scoped names.
+
+```sh
+bazel run //sephirot/cmd/sephirot:seph -- ts add zod
+bazel run //sephirot/cmd/sephirot:seph -- ts list
+```
+
+In the Bazel package with your `ts_project`, run `use` to add the package to the
+target's `deps` and link it into the local `node_modules` during the build.
+Set `transpiler = "tsc"` on the `ts_project` to emit JavaScript with TypeScript.
+
+```sh
+bazel run //sephirot/cmd/sephirot:seph -- ts use zod --target app
+bazel run //sephirot/cmd/sephirot:seph -- ts query zod
+bazel run //sephirot/cmd/sephirot:seph -- ts remove zod --target app
+bazel run //sephirot/cmd/sephirot:seph -- ts delete zod
+```
+
+`ts update` changes a shared pin. `ts tidy` removes unused generated aliases.

@@ -2,7 +2,7 @@
 
 | Product | What it does | Docs |
 | --- | --- | --- |
-| Sephirot | Manages Go dependencies for Bazel. | [README](sephirot/README.md) |
+| Sephirot | Manages Go and TypeScript dependencies for Bazel. | [README](sephirot/README.md) |
 
 ## Development setup
 
