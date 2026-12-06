@@ -63,8 +63,13 @@
           ++ preCommit.enabledPackages;
 
           # Native library discovery uses the Nix compiler and pkg-config setup hooks.
-          buildInputs = [ ];
-          inherit (preCommit) shellHook;
+          buildInputs = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ pkgs.darwin.libresolv ];
+          shellHook =
+            preCommit.shellHook
+            + pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
+              # Bazel's sandbox does not inherit the Nix compiler's library search flags.
+              export BAZEL_LINKOPTS="-L${pkgs.lib.getLib pkgs.darwin.libresolv}/lib''${BAZEL_LINKOPTS:+:$BAZEL_LINKOPTS}"
+            '';
         };
 
         inherit (preCommit) formatter;
