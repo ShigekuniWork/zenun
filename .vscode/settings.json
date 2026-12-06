@@ -1,0 +1,17 @@
+{
+    "go.toolsEnvVars": {
+        "GOPACKAGESDRIVER": "${workspaceFolder}/scripts/lsp/gopackagesdriver.sh"
+    },
+    "go.buildOnSave": "off",
+    "go.lintOnSave": "off",
+    "go.vetOnSave": "off",
+    "gopls": {
+        "build.workspaceFiles": [
+            "**/BUILD",
+            "**/BUILD.bazel",
+            "**/*.bzl",
+            "**/*.MODULE.bazel",
+            "MODULE.bazel"
+        ]
+    }
+}
