@@ -7,5 +7,6 @@ go_binary(
     deps = [
         "//sephirot/internal/cli",
         "//sephirot/internal/languages/golang",
+        "//sephirot/internal/languages/typescript",
     ],
 )
