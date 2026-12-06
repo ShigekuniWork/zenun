@@ -251,3 +251,6 @@ Cargo.lock
 
 .svelte-kit/
 package
+
+#.direnv
+.direnv
