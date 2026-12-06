@@ -111,3 +111,12 @@ func (w *Workspace) Root() string { return w.root }
 
 // Dir returns the absolute directory from which seph was invoked.
 func (w *Workspace) Dir() string { return w.dir }
+
+// Package returns the Bazel package path of the invocation directory.
+func (w *Workspace) Package() string {
+	path, _ := filepath.Rel(w.root, w.dir)
+	if path == "." {
+		return ""
+	}
+	return filepath.ToSlash(path)
+}

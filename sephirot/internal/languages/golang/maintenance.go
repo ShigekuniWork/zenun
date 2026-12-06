@@ -25,9 +25,9 @@ func (Backend) List(w *bazel.Workspace) ([]dependency.Registration, error) {
 	return entries, nil
 }
 
-// Repositories returns the canonical Bazel repositories of an exact module
+// MatchDependency selects labels from the canonical repositories of an exact module
 // path, including any repository brought into scope under an alternate name.
-func (Backend) Repositories(w *bazel.Workspace, mapping bazel.RepoMapping, path string) ([]string, error) {
+func (Backend) MatchDependency(w *bazel.Workspace, mapping bazel.RepoMapping, path string) (func(string) bool, error) {
 	reg, err := readRegistry(w)
 	if err != nil {
 		return nil, err
@@ -35,7 +35,8 @@ func (Backend) Repositories(w *bazel.Workspace, mapping bazel.RepoMapping, path 
 	if _, exists := reg.pins[path]; !exists {
 		return nil, nil
 	}
-	return reg.repos(mapping, path), nil
+	repos := reg.repos(mapping, path)
+	return func(label string) bool { return slices.Contains(repos, bazel.LabelRepo(label)) }, nil
 }
 
 // Update upgrades a registered Go module and any indirect pins it requires.

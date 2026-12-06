@@ -49,8 +49,8 @@ func (*pythonBackend) List(*bazel.Workspace) ([]dependency.Registration, error) 
 	}, nil
 }
 
-func (*pythonBackend) Repositories(*bazel.Workspace, bazel.RepoMapping, string) ([]string, error) {
-	return []string{"pip"}, nil
+func (*pythonBackend) MatchDependency(*bazel.Workspace, bazel.RepoMapping, string) (func(string) bool, error) {
+	return func(label string) bool { return bazel.LabelRepo(label) == "pip" }, nil
 }
 
 func (b *pythonBackend) Update(_ context.Context, _ *bazel.Workspace, name string) (string, error) {

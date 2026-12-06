@@ -42,9 +42,19 @@ func (s Service) Remove(ctx context.Context, reference, targetName string) (stri
 	if err != nil {
 		return "", err
 	}
-	pkg, name := s.backend.Layout().AliasPackage, aliasName(identity)
+	layout := s.backend.Layout()
+	pkg, name := layout.AliasPackage, aliasName(identity)
 	label := packageLabel(pkg, name)
 	var local string
+	if layout.LocalLink.Kind != "" && s.workspace.Dir() != filepath.Join(s.workspace.Root(), pkg) {
+		link := layout.LocalLink.Prefix + identity
+		changed := target.RemoveDependency(packageLabel(s.workspace.Package(), link), ":"+link)
+		linkRemoved := file.RemoveLocalLink(layout.LocalLink, link, label, s.workspace.Package())
+		if changed || linkRemoved {
+			return label, file.Save()
+		}
+		return "", nil
+	}
 	if s.workspace.Dir() == filepath.Join(s.workspace.Root(), pkg) {
 		local = ":" + name
 	}
@@ -83,12 +93,11 @@ func (s Service) Query(ctx context.Context, reference string) ([]string, error) 
 	if err != nil {
 		return nil, err
 	}
-	repos, err := s.backend.Repositories(s.workspace, graph.Mapping, reference)
+	match, err := s.backend.MatchDependency(s.workspace, graph.Mapping, reference)
 	if err != nil {
 		return nil, err
 	}
-	match := repoMatcher(repos)
-	if len(repos) == 0 {
+	if match == nil {
 		pkg, err := s.backend.Resolve(ctx, s.workspace, reference)
 		if err != nil {
 			return nil, err
@@ -106,7 +115,9 @@ func (s Service) Query(ctx context.Context, reference string) ([]string, error) 
 	for _, alias := range central.Aliases() {
 		aliases[packageLabel(pkg, alias.Name)] = true
 	}
-	return slices.DeleteFunc(graph.Consumers(match, nil), func(label string) bool { return aliases[label] }), nil
+	return slices.DeleteFunc(graph.Consumers(match, nil), func(label string) bool {
+		return aliases[label] || s.isLinkTarget(label, reference)
+	}), nil
 }
 
 // Delete removes a shared registry entry and its aliases once no workspace
@@ -121,18 +132,17 @@ func (s Service) Delete(ctx context.Context, reference string) ([]string, error)
 	if err != nil {
 		return nil, err
 	}
-	repos, err := s.backend.Repositories(s.workspace, graph.Mapping, reference)
+	match, err := s.backend.MatchDependency(s.workspace, graph.Mapping, reference)
 	if err != nil {
 		return nil, err
 	}
-	if len(repos) == 0 {
+	if match == nil {
 		return nil, fmt.Errorf("%s is not registered", reference)
 	}
 	central, err := s.aliasFile()
 	if err != nil {
 		return nil, err
 	}
-	match := repoMatcher(repos)
 	var aliases []bazel.Alias
 	ignored := make(map[string]bool)
 	for _, alias := range central.Aliases() {
@@ -146,7 +156,11 @@ func (s Service) Delete(ctx context.Context, reference string) ([]string, error)
 			ignored[label] = true
 		}
 	}
-	if consumers := graph.Consumers(match, ignored); len(consumers) != 0 {
+	consumers := slices.DeleteFunc(graph.Consumers(match, ignored), func(label string) bool {
+		return s.isLinkTarget(label, reference) &&
+			(strings.HasPrefix(label, "//"+s.backend.Layout().AliasPackage+":") || graph.HasUsers(label))
+	})
+	if len(consumers) != 0 {
 		return nil, fmt.Errorf("cannot delete %s; still used by %s", reference, strings.Join(consumers, ", "))
 	}
 	edit, err := s.backend.PlanDelete(ctx, s.workspace, reference)
@@ -176,9 +190,13 @@ func (s Service) Tidy(ctx context.Context) ([]string, error) {
 	}
 	var aliases []bazel.Alias
 	ignored := make(map[string]bool)
+	layout := s.backend.Layout()
+	linkPrefix := packageLabel(layout.AliasPackage, layout.LocalLink.Prefix)
 	for _, alias := range central.Aliases() {
-		label := packageLabel(s.backend.Layout().AliasPackage, alias.Name)
-		if generatedAlias.MatchString(alias.Name) && bazel.LabelRepo(alias.Actual) != "" && !graph.HasUsers(label) {
+		label := packageLabel(layout.AliasPackage, alias.Name)
+		isPackageAlias := bazel.LabelRepo(alias.Actual) != "" ||
+			(layout.LocalLink.Kind != "" && strings.HasPrefix(alias.Actual, linkPrefix))
+		if generatedAlias.MatchString(alias.Name) && isPackageAlias && !graph.HasUsers(label) {
 			aliases = append(aliases, alias)
 			ignored[label] = true
 		}
@@ -201,8 +219,21 @@ func (s Service) aliasFile() (*bazel.File, error) {
 	return bazel.ReadBuildFile(filepath.Join(s.workspace.Root(), s.backend.Layout().AliasPackage))
 }
 
-func repoMatcher(repos []string) func(string) bool {
-	return func(label string) bool { return slices.Contains(repos, bazel.LabelRepo(label)) }
+func (s Service) isLinkTarget(label, reference string) bool {
+	layout := s.backend.Layout()
+	if layout.LocalLink.Kind == "" {
+		return false
+	}
+	_, name, _ := strings.Cut(label, ":")
+	prefix := layout.LocalLink.Prefix
+	if name == prefix+reference || name == prefix+reference+"/seph_store" {
+		return true
+	}
+	if strings.HasPrefix(label, "//"+layout.AliasPackage+":") {
+		scope, _, scoped := strings.Cut(reference, "/")
+		return name == strings.TrimSuffix(prefix, "/") || name == prefix+reference+"/dir" || (scoped && name == prefix+scope)
+	}
+	return false
 }
 
 func saveCleanup(central *bazel.File, aliases []bazel.Alias, edit Edit) ([]string, error) {

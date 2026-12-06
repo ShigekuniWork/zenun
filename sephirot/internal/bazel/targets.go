@@ -175,3 +175,145 @@ func (f *File) RemoveAliases(aliases []Alias) {
 	}
 	f.RemoveCalls(calls...)
 }
+
+// LocalLink describes a BUILD macro that places a shared dependency in a consumer package.
+type LocalLink struct {
+	LoadFrom string
+	Kind     string
+	Prefix   string
+}
+
+// AddLocalLink declares a link to a shared alias.
+func (f *File) AddLocalLink(config LocalLink, name, src string) (bool, error) {
+	kind := f.localLinkKind(config)
+	for _, stmt := range f.AST.Stmt {
+		call, ok := stmt.(*build.CallExpr)
+		if !ok || StringValue(Attr(call, "name")) != name {
+			continue
+		}
+		if kind != "" && IsIdent(call.X, kind) && StringValue(Attr(call, "src")) == src {
+			return false, nil
+		}
+		return false, fmt.Errorf("%s already defines a conflicting target %s", f.Path, name)
+	}
+	if kind == "" {
+		kind = config.Kind
+		load := &build.LoadStmt{
+			Module: String(config.LoadFrom),
+			From:   []*build.Ident{Ident(kind)},
+			To:     []*build.Ident{Ident(kind)},
+		}
+		for i, stmt := range f.AST.Stmt {
+			switch stmt := stmt.(type) {
+			case *build.LoadStmt:
+				if stmt.Module.Value == config.LoadFrom {
+					stmt.From = append(stmt.From, load.From[0])
+					stmt.To = append(stmt.To, load.To[0])
+					load = nil
+				}
+			case *build.CommentBlock:
+				continue
+			default:
+				if load != nil {
+					f.AST.Stmt = slices.Insert(f.AST.Stmt, i, build.Expr(load))
+				}
+				load = nil
+			}
+			if load == nil {
+				break
+			}
+		}
+		if load != nil {
+			f.AST.Stmt = append(f.AST.Stmt, load)
+		}
+	}
+	f.AST.Stmt = append(f.AST.Stmt, &build.CallExpr{
+		X: Ident(kind),
+		List: []build.Expr{
+			Keyword("name", String(name)),
+			Keyword("src", String(src)),
+		},
+		ForceMultiLine: true,
+	})
+	return true, nil
+}
+
+// RemoveLocalLink removes a generated link when no BUILD declaration references it.
+func (f *File) RemoveLocalLink(config LocalLink, name, src, pkg string) bool {
+	kind := f.localLinkKind(config)
+	if kind == "" {
+		return false
+	}
+	for _, stmt := range f.AST.Stmt {
+		call, ok := stmt.(*build.CallExpr)
+		if !ok || !IsIdent(call.X, kind) || StringValue(Attr(call, "name")) != name || StringValue(Attr(call, "src")) != src {
+			continue
+		}
+		for _, other := range f.AST.Stmt {
+			if other == stmt {
+				continue
+			}
+			used := false
+			build.Walk(other, func(expr build.Expr, _ []build.Expr) {
+				switch StringValue(expr) {
+				case name, ":" + name, "//" + pkg + ":" + name, "@//" + pkg + ":" + name:
+					used = true
+				}
+			})
+			if used {
+				return false
+			}
+		}
+		f.RemoveCalls(call)
+		f.removeUnusedLocalLinkLoad(config, kind)
+		return true
+	}
+	return false
+}
+
+func (f *File) removeUnusedLocalLinkLoad(config LocalLink, kind string) {
+	for _, stmt := range f.AST.Stmt {
+		if _, ok := stmt.(*build.LoadStmt); ok {
+			continue
+		}
+		used := false
+		build.Walk(stmt, func(expr build.Expr, _ []build.Expr) {
+			used = used || IsIdent(expr, kind)
+		})
+		if used {
+			return
+		}
+	}
+	for index, stmt := range f.AST.Stmt {
+		load, ok := stmt.(*build.LoadStmt)
+		if !ok || load.Module.Value != config.LoadFrom {
+			continue
+		}
+		for i, name := range load.To {
+			if name.Name != kind {
+				continue
+			}
+			load.From = slices.Delete(load.From, i, i+1)
+			load.To = slices.Delete(load.To, i, i+1)
+			if len(load.To) == 0 {
+				f.AST.Stmt = slices.Delete(f.AST.Stmt, index, index+1)
+			}
+			return
+		}
+	}
+}
+
+func (f *File) localLinkKind(config LocalLink) string {
+	for _, stmt := range f.AST.Stmt {
+		load, ok := stmt.(*build.LoadStmt)
+		if !ok || load.Module.Value != config.LoadFrom {
+			continue
+		}
+		for i, name := range load.From {
+			if name.Name == config.Kind {
+				return load.To[i].Name
+			}
+		}
+	}
+	return ""
+}

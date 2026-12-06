@@ -26,9 +26,9 @@ type Backend interface {
 	PackageIdentity(string) (string, error)
 	// List reads the shared registry and returns its registered dependencies.
 	List(*bazel.Workspace) ([]Registration, error)
-	// Repositories returns canonical repository names for an exact registry entry.
-	// An unknown reference returns an empty slice.
-	Repositories(*bazel.Workspace, bazel.RepoMapping, string) ([]string, error)
+	// MatchDependency selects graph labels for an exact registry entry.
+	// An unknown reference returns a nil matcher.
+	MatchDependency(*bazel.Workspace, bazel.RepoMapping, string) (func(string) bool, error)
 	// Update writes a new version for an already registered dependency.
 	Update(context.Context, *bazel.Workspace, string) (string, error)
 	// PlanDelete prepares a registry edit after the service checks workspace consumers.
@@ -42,6 +42,7 @@ type Layout struct {
 	// AliasPackage is the workspace-relative Bazel package that owns the aliases.
 	AliasPackage string
 	Targets      bazel.TargetRules
+	LocalLink    bazel.LocalLink
 }
 
 // Package identifies a registered package and its external Bazel target.
@@ -113,14 +114,26 @@ func (s Service) Use(ctx context.Context, reference, targetName string) (string,
 		}
 		return label, nil
 	}
-	depsChanged := target.AddDependency(label, "")
+	depLabel := label
+	absoluteLink := ""
+	linkChanged := false
+	if layout.LocalLink.Kind != "" {
+		local := layout.LocalLink.Prefix + pkg.Identity
+		linkChanged, err = consumer.AddLocalLink(layout.LocalLink, local, label)
+		if err != nil {
+			return "", err
+		}
+		depLabel = ":" + local
+		absoluteLink = packageLabel(s.workspace.Package(), local)
+	}
+	depsChanged := target.AddDependency(depLabel, absoluteLink)
 	// Save the alias first so an interruption never leaves a dangling dependency.
 	if aliasChanged {
 		if err := central.Save(); err != nil {
 			return "", err
 		}
 	}
-	if depsChanged {
+	if depsChanged || linkChanged {
 		return label, consumer.Save()
 	}
 	return label, nil
