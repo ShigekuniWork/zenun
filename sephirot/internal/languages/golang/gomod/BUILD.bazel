@@ -1,0 +1,19 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "gomod",
+    srcs = ["resolve.go"],
+    importpath = "zenun/sephirot/internal/languages/golang/gomod",
+    visibility = ["//sephirot:__subpackages__"],
+    deps = [
+        "//third_party/go:golang_org_x_mod_module_9edc424745bd",
+        "//third_party/go:golang_org_x_mod_semver_007382a502e4",
+    ],
+)
+
+go_test(
+    name = "gomod_test",
+    size = "small",
+    srcs = ["resolve_test.go"],
+    embed = [":gomod"],
+)

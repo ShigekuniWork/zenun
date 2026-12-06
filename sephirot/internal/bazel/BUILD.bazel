@@ -1,0 +1,28 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "bazel",
+    srcs = [
+        "extension.go",
+        "file.go",
+        "graph.go",
+        "query.go",
+        "starlark.go",
+        "targets.go",
+        "workspace.go",
+    ],
+    importpath = "zenun/sephirot/internal/bazel",
+    visibility = ["//sephirot:__subpackages__"],
+    deps = ["//third_party/go:github_com_bazelbuild_buildtools_build_9ec0dda73a4b"],
+)
+
+go_test(
+    name = "bazel_test",
+    size = "small",
+    srcs = [
+        "extension_test.go",
+        "graph_test.go",
+    ],
+    embed = [":bazel"],
+    deps = ["//third_party/go:github_com_bazelbuild_buildtools_build_9ec0dda73a4b"],
+)

@@ -1,0 +1,3 @@
+module(name = "zenun")
+
+include("//third_party/go:deps.MODULE.bazel")

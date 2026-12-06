@@ -1,0 +1,27 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "cli",
+    srcs = [
+        "command.go",
+        "language.go",
+    ],
+    importpath = "zenun/sephirot/internal/cli",
+    visibility = ["//sephirot:__subpackages__"],
+    deps = [
+        "//sephirot/internal/bazel",
+        "//sephirot/internal/dependency",
+        "//third_party/go:github_com_spf13_cobra_c1f8de6eb8a8",
+    ],
+)
+
+go_test(
+    name = "cli_test",
+    size = "small",
+    srcs = ["language_test.go"],
+    embed = [":cli"],
+    deps = [
+        "//sephirot/internal/bazel",
+        "//sephirot/internal/dependency",
+    ],
+)

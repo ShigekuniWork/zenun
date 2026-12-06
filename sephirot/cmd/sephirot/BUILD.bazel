@@ -1,0 +1,11 @@
+load("@rules_go//go:def.bzl", "go_binary")
+
+go_binary(
+    name = "seph",
+    srcs = ["main.go"],
+    visibility = ["//visibility:public"],
+    deps = [
+        "//sephirot/internal/cli",
+        "//sephirot/internal/languages/golang",
+    ],
+)

@@ -1,0 +1,12 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "dependency",
+    srcs = [
+        "maintenance.go",
+        "service.go",
+    ],
+    importpath = "zenun/sephirot/internal/dependency",
+    visibility = ["//sephirot:__subpackages__"],
+    deps = ["//sephirot/internal/bazel"],
+)

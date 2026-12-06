@@ -1,0 +1,23 @@
+alias(
+    name = "github_com_bazelbuild_buildtools_build_9ec0dda73a4b",
+    actual = "@com_github_bazelbuild_buildtools//build:build",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "github_com_spf13_cobra_c1f8de6eb8a8",
+    actual = "@com_github_spf13_cobra//:cobra",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "golang_org_x_mod_module_9edc424745bd",
+    actual = "@org_golang_x_mod//module:module",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "golang_org_x_mod_semver_007382a502e4",
+    actual = "@org_golang_x_mod//semver:semver",
+    visibility = ["//visibility:public"],
+)
