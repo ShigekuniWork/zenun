@@ -1,3 +1,4 @@
 module(name = "zenun")
 
 include("//third_party/go:deps.MODULE.bazel")
+include("//third_party/ts:deps.MODULE.bazel")

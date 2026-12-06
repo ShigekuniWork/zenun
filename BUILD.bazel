@@ -1,0 +1,1 @@
+# rules_js resolves the Bazel workspace root through the root package.
