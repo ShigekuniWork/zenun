@@ -84,6 +84,12 @@
             + pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
               # Bazel's sandbox does not inherit the Nix compiler's library search flags.
               export BAZEL_LINKOPTS="-L${pkgs.lib.getLib pkgs.darwin.libresolv}/lib''${BAZEL_LINKOPTS:+:$BAZEL_LINKOPTS}"
+            ''
+            + ''
+              if zenun_workspace=$(${pkgs.lib.getExe pkgs.gitMinimal} rev-parse --show-toplevel 2>/dev/null); then
+                export PATH="$zenun_workspace/bazel-bin/sephirot/cmd/sephirot/seph_:$PATH"
+              fi
+              unset zenun_workspace
             '';
         };
 
